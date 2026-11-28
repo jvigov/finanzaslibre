@@ -462,6 +462,7 @@ function TabFuxion({userId,sesion,fuxionSemanas,setFuxionSemanas,cajaMovs,setCaj
   const [ajusteVal,setAjusteVal]=useState("");
   const [filtroDesde,setFiltroDesde]=useState("");
   const [filtroHasta,setFiltroHasta]=useState("");
+  const [periodoExpandido,setPeriodoExpandido]=useState(null);
   const [f,setF]=useState({semana_inicio:"",semana_fin:"",semana_label:"",google_ads:"",productos:"",ganancias_codigos:"",ganancias_eirl:"",ventas:"",nota:""});
   const [fc,setFc]=useState({fecha:today(),concepto:"",monto:"",tipo:"salida"});
   const uf=(k,v)=>setF(p=>({...p,[k]:v}));
@@ -635,13 +636,26 @@ function TabFuxion({userId,sesion,fuxionSemanas,setFuxionSemanas,cajaMovs,setCaj
           {periodosOrdenados.map(([p,data])=>{
             const res=data.ret-data.inv;
             const esActivo=Number(p)===periodoActivo;
+            const esCerrado=!esActivo;
+            const expandido=periodoExpandido===Number(p);
+            // Totales por categoría del periodo (suma de todas las semanas)
+            const totalAds=data.semanas.reduce((a,s)=>a+(s.google_ads||0),0);
+            const totalProductos=data.semanas.reduce((a,s)=>a+(s.productos||0),0);
+            const totalVentas=data.semanas.reduce((a,s)=>a+(s.ventas||0),0);
+            const totalCodigos=data.semanas.reduce((a,s)=>a+(s.ganancias_codigos||0),0);
+            const totalEirl=data.semanas.reduce((a,s)=>a+(s.ganancias_eirl||0),0);
             return(
-              <div key={p} style={{...S.card,border:"1px solid "+(esActivo?C.accent:C.border)+(esActivo?"":""),borderLeft:"3px solid "+(res>=0?C.emerald:C.danger)}}>
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+              <div key={p} style={{...S.card,border:"1px solid "+(esActivo?C.accent:expandido?C.accent+"60":C.border),borderLeft:"3px solid "+(res>=0?C.emerald:C.danger)}}>
+                {/* Header clickeable */}
+                <div
+                  style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:expandido?0:10,cursor:esCerrado?"pointer":"default"}}
+                  onClick={()=>esCerrado&&setPeriodoExpandido(expandido?null:Number(p))}
+                >
                   <div>
                     <div style={{display:"flex",gap:6,alignItems:"center"}}>
                       <span style={{fontWeight:800,fontSize:15}}>Periodo {p}</span>
                       {esActivo&&<span style={S.tag(C.accent)}>Activo</span>}
+                      {esCerrado&&<span style={{fontSize:10,color:C.muted}}>{expandido?"▲":"▼"}</span>}
                     </div>
                     <div style={{fontSize:11,color:C.muted}}>Sem {(Number(p)-1)*4+1} - {Number(p)*4} · {data.semanas.length} semana(s)</div>
                   </div>
@@ -650,23 +664,80 @@ function TabFuxion({userId,sesion,fuxionSemanas,setFuxionSemanas,cajaMovs,setCaj
                     <div style={{fontSize:10,color:C.muted}}>resultado</div>
                   </div>
                 </div>
-                <div style={S.g3}>
-                  <div style={S.box(C.danger)}><div style={S.bv(C.danger,13)}>{fmtK(data.inv)}</div><div style={S.bl}>Invertido</div></div>
-                  <div style={S.box(C.emerald)}><div style={S.bv(C.emerald,13)}>{fmtK(data.ret)}</div><div style={S.bl}>Retorno</div></div>
-                  <div style={S.box(C.soft)}><div style={S.bv(C.soft,13)}>{data.semanas.length}/4</div><div style={S.bl}>Semanas</div></div>
-                </div>
-                {/* Semanas del periodo */}
-                <div style={{marginTop:10}}>
-                  {data.semanas.map(s=>{
-                    const sr=(s.ganancias_codigos||0)+(s.ganancias_eirl||0)+(s.ventas||0)-(s.google_ads||0)-(s.productos||0);
-                    return(
-                      <div key={s.id} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderTop:"1px solid "+C.border}}>
-                        <span style={{fontSize:12,color:C.soft}}>{s.semana_label||fmtF(s.semana_inicio)}</span>
-                        <span style={{fontSize:12,fontWeight:700,color:sr>=0?C.emerald:C.danger}}>{sr>=0?"+":""}{fmt(sr)}</span>
+                {/* Resumen expandido (solo periodos cerrados) */}
+                {expandido&&esCerrado&&(
+                  <div style={{marginTop:14,paddingTop:12,borderTop:"1px solid "+C.border}}>
+                    {/* Desglose por categoría */}
+                    <div style={{fontSize:11,fontWeight:700,color:C.muted,marginBottom:8,textTransform:"uppercase",letterSpacing:1}}>Resumen del periodo</div>
+                    <div style={{display:"flex",flexDirection:"column",gap:0}}>
+                      {/* Inversión */}
+                      <div style={{fontSize:12,color:C.muted,fontWeight:600,marginBottom:4,marginTop:4}}>📉 Inversión</div>
+                      <div style={{display:"flex",justifyContent:"space-between",padding:"6px 10px",background:C.danger+"10",borderRadius:8,marginBottom:4}}>
+                        <span style={{fontSize:13,color:C.soft}}>Google Ads</span>
+                        <span style={{fontSize:13,fontWeight:700,color:C.danger}}>-{fmt(totalAds)}</span>
                       </div>
-                    );
-                  })}
-                </div>
+                      <div style={{display:"flex",justifyContent:"space-between",padding:"6px 10px",background:C.danger+"10",borderRadius:8,marginBottom:8}}>
+                        <span style={{fontSize:13,color:C.soft}}>Compra productos</span>
+                        <span style={{fontSize:13,fontWeight:700,color:C.danger}}>-{fmt(totalProductos)}</span>
+                      </div>
+                      {/* Retorno */}
+                      <div style={{fontSize:12,color:C.muted,fontWeight:600,marginBottom:4}}>📈 Retorno</div>
+                      <div style={{display:"flex",justifyContent:"space-between",padding:"6px 10px",background:C.emerald+"10",borderRadius:8,marginBottom:4}}>
+                        <span style={{fontSize:13,color:C.soft}}>Venta productos</span>
+                        <span style={{fontSize:13,fontWeight:700,color:C.emerald}}>+{fmt(totalVentas)}</span>
+                      </div>
+                      <div style={{display:"flex",justifyContent:"space-between",padding:"6px 10px",background:C.emerald+"10",borderRadius:8,marginBottom:4}}>
+                        <span style={{fontSize:13,color:C.soft}}>Gan. códigos</span>
+                        <span style={{fontSize:13,fontWeight:700,color:C.emerald}}>+{fmt(totalCodigos)}</span>
+                      </div>
+                      <div style={{display:"flex",justifyContent:"space-between",padding:"6px 10px",background:C.purple+"15",borderRadius:8,marginBottom:8}}>
+                        <span style={{fontSize:13,color:C.soft}}>Gan. EIRL</span>
+                        <span style={{fontSize:13,fontWeight:700,color:C.purple}}>+{fmt(totalEirl)}</span>
+                      </div>
+                      {/* Total inversión / retorno */}
+                      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6,marginBottom:10}}>
+                        <div style={{...S.box(C.danger),textAlign:"center"}}><div style={S.bv(C.danger,13)}>{fmtK(data.inv)}</div><div style={S.bl}>Total inv.</div></div>
+                        <div style={{...S.box(C.emerald),textAlign:"center"}}><div style={S.bv(C.emerald,13)}>{fmtK(data.ret)}</div><div style={S.bl}>Total ret.</div></div>
+                      </div>
+                    </div>
+                    {/* Semanas del periodo con editar */}
+                    <div style={{fontSize:11,fontWeight:700,color:C.muted,marginBottom:6,textTransform:"uppercase",letterSpacing:1}}>Semanas</div>
+                    {data.semanas.map(s=>{
+                      const sr=(s.ganancias_codigos||0)+(s.ganancias_eirl||0)+(s.ventas||0)-(s.google_ads||0)-(s.productos||0);
+                      return(
+                        <div key={s.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"7px 0",borderTop:"1px solid "+C.border}}>
+                          <span style={{fontSize:12,color:C.soft}}>{s.semana_label||fmtF(s.semana_inicio)}</span>
+                          <div style={{display:"flex",gap:8,alignItems:"center"}}>
+                            <span style={{fontSize:12,fontWeight:700,color:sr>=0?C.emerald:C.danger}}>{sr>=0?"+":""}{fmt(sr)}</span>
+                            <button style={{...S.bsm(C.accent),fontSize:10,padding:"3px 8px"}} onClick={()=>editSemana(s)}>Editar</button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {/* Vista compacta (no expandido) */}
+                {!expandido&&(
+                  <>
+                    <div style={S.g3}>
+                      <div style={S.box(C.danger)}><div style={S.bv(C.danger,13)}>{fmtK(data.inv)}</div><div style={S.bl}>Invertido</div></div>
+                      <div style={S.box(C.emerald)}><div style={S.bv(C.emerald,13)}>{fmtK(data.ret)}</div><div style={S.bl}>Retorno</div></div>
+                      <div style={S.box(C.soft)}><div style={S.bv(C.soft,13)}>{data.semanas.length}/4</div><div style={S.bl}>Semanas</div></div>
+                    </div>
+                    {/* Semanas del periodo */}
+                    <div style={{marginTop:10}}>
+                      {data.semanas.map(s=>{
+                        const sr=(s.ganancias_codigos||0)+(s.ganancias_eirl||0)+(s.ventas||0)-(s.google_ads||0)-(s.productos||0);
+                        return(
+                          <div key={s.id} style={{display:"flex",justifyContent:"space-between",padding:"6px 0",borderTop:"1px solid "+C.border}}>
+                            <span style={{fontSize:12,color:C.soft}}>{s.semana_label||fmtF(s.semana_inicio)}</span>
+                            <span style={{fontSize:12,fontWeight:700,color:sr>=0?C.emerald:C.danger}}>{sr>=0?"+":""}{fmt(sr)}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
             );
           })}
